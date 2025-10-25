@@ -6,7 +6,6 @@ from typing import Any, Dict, List, Optional, Protocol, Tuple, cast
 import numpy as np
 from manim import (
     Arrow,
-    BLACK,
     BLUE,
     BOLD,
     Circle,
@@ -538,7 +537,7 @@ class ThreePanelStep:
             scene.wait(0.45)
 
             panel_radius = float(panel_info[panel_key].get("radius", circle.radius))
-            baseline_offset = max(0.55, 0.6 * panel_radius)
+            baseline_offset = max(0.72, 0.78 * panel_radius)
             baseline_y = circle.get_bottom()[1] - baseline_offset
             baseline = Line(
                 np.array([circle.get_center()[0] - 0.9, baseline_y, 0.0]),
@@ -558,7 +557,6 @@ class ThreePanelStep:
             bars = VGroup()
             distance_targets: List[Rectangle] = []
             kernel_targets: List[Rectangle] = []
-            heat_dots = VGroup()
 
             for idx, record in enumerate(pair_records):
                 bar = Rectangle(
@@ -585,14 +583,8 @@ class ThreePanelStep:
                 kernel_target.move_to(np.array([base_x, baseline_y + kernel_height / 2, 0.0]))
                 kernel_targets.append(kernel_target)
 
-                midpoint = 0.5 * (record["start"] + record["end"])
                 strength = record["kernel"] / max_kernel if max_kernel > 1e-6 else 0.0
-                heat_color = interpolate_color(BLACK, color, strength)
-                heat_dot = Dot(midpoint, radius=0.085, color=heat_color)
-                heat_dot.set_fill(heat_color, opacity=0.82)
-                heat_dot.set_stroke(width=0)
-                heat_dot.set_z_index(-1)
-                heat_dots.add(heat_dot)
+                record["kernel_strength"] = strength
 
             if bars:
                 scene.play(
@@ -611,10 +603,18 @@ class ThreePanelStep:
             existing_elements.add(distance_label)
             scene.wait(0.5)
 
-            line_opacity_anims = [
-                cast(Line, record["line"]).animate.set_stroke(opacity=0.25 + 0.6 * record["kernel"])
-                for record in pair_records
-            ]
+            line_kernel_anims: List[Any] = []
+            for record in pair_records:
+                line = cast(Line, record["line"])
+                strength = float(record.get("kernel_strength", 0.0))
+                target_color = interpolate_color(color, WHITE, 0.35 * strength)
+                line_kernel_anims.append(
+                    line.animate.set_stroke(
+                        opacity=0.25 + 0.6 * strength,
+                        width=2.0 + 6.0 * strength,
+                        color=target_color,
+                    )
+                )
             bar_kernel_transforms = [
                 Transform(bar, target) for bar, target in zip(bars, kernel_targets)
             ]
@@ -624,9 +624,10 @@ class ThreePanelStep:
                 animations.append(
                     LaggedStart(*bar_kernel_transforms, lag_ratio=0.1, run_time=1.5)
                 )
-            if heat_dots:
-                animations.append(LaggedStart(*[FadeIn(dot, scale=0.25) for dot in heat_dots], lag_ratio=0.08, run_time=1.0))
-            animations.extend(line_opacity_anims)
+            if line_kernel_anims:
+                animations.append(
+                    LaggedStart(*line_kernel_anims, lag_ratio=0.08, run_time=1.2)
+                )
             animations.append(FadeOut(distance_label))
             animations.append(FadeIn(kernel_label))
             scene.play(*animations)
@@ -637,9 +638,8 @@ class ThreePanelStep:
                 "baseline": baseline,
                 "bars": bars,
                 "kernel_label": kernel_label,
-                "heatmap": heat_dots,
             }
-            existing_elements.add(baseline, bars, heat_dots)
+            existing_elements.add(baseline, bars)
             return lines, pair_records
 
         left_distance_lines, left_pair_records = visualize_pair_data(
@@ -689,13 +689,13 @@ class ThreePanelStep:
         right_baseline_line = cast(Line, panel_baselines["right"]["baseline"])
 
         left_expectation = Text(f"E[k(x,x')] = {real_real_mean:.3f}", font_size=16, color=BLUE)
-        left_expectation.next_to(left_baseline_line, DOWN, buff=0.4)
+        left_expectation.next_to(left_baseline_line, DOWN, buff=0.45)
 
         center_expectation = Text(f"E[k(x,y)] = {real_synth_mean:.3f}", font_size=16, color=GREEN)
-        center_expectation.next_to(center_baseline_line, DOWN, buff=0.4)
+        center_expectation.next_to(center_baseline_line, DOWN, buff=0.45)
 
         right_expectation = Text(f"E[k(y,y')] = {synth_synth_mean:.3f}", font_size=16, color=YELLOW)
-        right_expectation.next_to(right_baseline_line, DOWN, buff=0.4)
+        right_expectation.next_to(right_baseline_line, DOWN, buff=0.45)
 
         scene.play(
             Write(left_expectation),
@@ -791,9 +791,6 @@ class FinalMMDStep:
                 synthetic_data,
             )
         
-        # Show computation below the existing visualization
-        computation_y = DOWN * 2.5
-        
         # Gather existing expectation labels to center list if available
         if expectation_labels_map:
             left_label = expectation_labels_map.get("left")
@@ -824,30 +821,24 @@ class FinalMMDStep:
 
         # Display step-by-step calculation beneath the list
         calc_lines = VGroup(
-            Text(f"MMD² = {real_real:.3f} + {synth_synth:.3f} - 2×{real_synth:.3f}", font_size=16, color=WHITE),
-            Text(f"MMD² = {mmd_squared:.4f}", font_size=18, color=RED, weight=BOLD),
+            Text(
+                f"MMD² = {real_real:.3f} + {synth_synth:.3f} - 2×{real_synth:.3f}",
+                font_size=16,
+                color=WHITE,
+            ),
+            Text(
+                f"MMD² = {mmd_squared:.4f}",
+                font_size=18,
+                color=WHITE,
+                weight=BOLD,
+            ),
         )
 
-        calc_lines.arrange(DOWN, buff=0.2, aligned_edge=LEFT)
-        if center_baseline_line:
-            calc_lines.next_to(center_baseline_line, DOWN, buff=0.85)
-            calc_lines.align_to(center_baseline_line, LEFT)
-        elif center_panel_circle:
-            calc_lines.next_to(center_panel_circle, DOWN, buff=1.1)
-        else:
-            calc_lines.move_to(computation_y + DOWN * 0.4)
+        calc_lines.arrange(DOWN, buff=0.2)
+        calc_lines.move_to(DOWN * 3.0)
 
         for line in calc_lines:
             scene.play(Write(line), run_time=0.8)
-        
-        # Final interpretation
-        interpretation = Text(
-            f"MMD = {np.sqrt(abs(mmd_squared)):.3f} " + 
-            ("(Similar distributions)" if mmd_squared < 0.1 else "(Different distributions)"),
-            font_size=16, color=GREEN if mmd_squared < 0.1 else RED
-        )
-        interpretation.next_to(calc_lines, DOWN, buff=0.4)
-        scene.play(Write(interpretation), run_time=1.5)
         
         scene.wait(2)
 
