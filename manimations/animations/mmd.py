@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional, Protocol, Tuple, cast
 import numpy as np
 from manim import (
     Arrow,
+    BLACK,
     BLUE,
     BOLD,
     Circle,
@@ -22,16 +23,19 @@ from manim import (
     Line,
     ORIGIN,
     RED,
+    Rectangle,
     RIGHT,
     Scene,
     Text,
     Transform,
     UP,
     VGroup,
+    VMobject,
     WHITE,
     Write,
     YELLOW,
 )
+from manim.utils.color import interpolate_color
 
 # ============================================================================
 # DOMAIN MODELS (Single Responsibility)
@@ -217,11 +221,15 @@ class EmbeddingStep:
         scene.play(Transform(step_counter, new_step))
         
         # Shared layout positions
-        LEFT_POS = LEFT * 4
-        CENTER_POS = ORIGIN
-        RIGHT_POS = RIGHT * 4
+        vertical_shift = UP * 0.8
+        LEFT_POS = LEFT * 4 + vertical_shift
+        CENTER_POS = ORIGIN + vertical_shift
+        RIGHT_POS = RIGHT * 4 + vertical_shift
         circle_radius = 1.25
         vector_length = circle_radius  # use full radius so arrows touch the boundary
+
+        real_vectors = [dp.normalized for dp in real_data]
+        synth_vectors = [dp.normalized for dp in synthetic_data]
         
         # Circles to establish each panel before placing vectors
         left_circle = Circle(radius=circle_radius, color=BLUE, stroke_opacity=0.9, stroke_width=2)
@@ -240,46 +248,46 @@ class EmbeddingStep:
         real_arrows_left = [
             Arrow(
                 LEFT_POS,
-                LEFT_POS + dp.normalized * vector_length,
+                LEFT_POS + vec * vector_length,
                 buff=0,
                 color=BLUE,
                 stroke_width=3,
                 max_tip_length_to_length_ratio=0.12,
             )
-            for dp in real_data
+            for vec in real_vectors
         ]
         real_arrows_center = [
             Arrow(
                 CENTER_POS,
-                CENTER_POS + dp.normalized * vector_length,
+                CENTER_POS + vec * vector_length,
                 buff=0,
                 color=BLUE,
                 stroke_width=3,
                 max_tip_length_to_length_ratio=0.12,
             )
-            for dp in real_data
+            for vec in real_vectors
         ]
         synth_arrows_center = [
             Arrow(
                 CENTER_POS,
-                CENTER_POS + dp.normalized * vector_length,
+                CENTER_POS + vec * vector_length,
                 buff=0,
                 color=YELLOW,
                 stroke_width=3,
                 max_tip_length_to_length_ratio=0.12,
             )
-            for dp in synthetic_data
+            for vec in synth_vectors
         ]
         synth_arrows_right = [
             Arrow(
                 RIGHT_POS,
-                RIGHT_POS + dp.normalized * vector_length,
+                RIGHT_POS + vec * vector_length,
                 buff=0,
                 color=YELLOW,
                 stroke_width=3,
                 max_tip_length_to_length_ratio=0.12,
             )
-            for dp in synthetic_data
+            for vec in synth_vectors
         ]
         
         # Panel labels
@@ -329,6 +337,8 @@ class EmbeddingStep:
                 "origin": left_origin,
                 "arrows": real_arrows_left,
                 "label": real_label_left,
+                "normalized_vectors": real_vectors,
+                "radius": circle_radius,
             },
             "center": {
                 "circle": center_circle,
@@ -338,12 +348,17 @@ class EmbeddingStep:
                 "label": embedding_label,
                 "x_axis": x_axis,
                 "y_axis": y_axis,
+                "vectors_real": real_vectors,
+                "vectors_synth": synth_vectors,
+                "radius": circle_radius,
             },
             "right": {
                 "circle": right_circle,
                 "origin": right_origin,
                 "arrows": synth_arrows_right,
                 "label": synth_label_right,
+                "normalized_vectors": synth_vectors,
+                "radius": circle_radius,
             },
         }
         
@@ -394,6 +409,7 @@ class ThreePanelStep:
 
         # Gentle scale to make space for additional annotations without moving centers dramatically
         scene.play(existing_elements.animate.scale(0.92, about_point=ORIGIN), run_time=1)
+        scene.wait(0.4)
 
         # Transform Step 2 labels into kernel component headings
         left_label_mobject = cast(Text, panel_info["left"]["label"])
@@ -414,6 +430,7 @@ class ThreePanelStep:
             Transform(right_label_mobject, right_label_target),
             run_time=1.4,
         )
+        scene.wait(0.4)
 
         # Sub-labels for clarity on relationships
         left_sublabel = Text("Real-Real", font_size=14, color=BLUE)
@@ -430,37 +447,9 @@ class ThreePanelStep:
             Write(right_sublabel),
             run_time=1.0,
         )
+        scene.wait(0.4)
 
         # Pairwise distance visuals -------------------------------------------------
-        def show_pairwise_distances(
-            positions_a: List[np.ndarray],
-            positions_b: List[np.ndarray],
-            panel_circle: Circle,
-            color,
-            unique_pairs_only: bool = False,
-        ) -> VGroup:
-            original_color = panel_circle.get_color()
-            scene.play(panel_circle.animate.set_stroke(color=color, width=4), run_time=0.4)
-
-            line_segments: List[Line] = []
-            if unique_pairs_only:
-                for idx_a, pos_a in enumerate(positions_a):
-                    for idx_b, pos_b in enumerate(positions_b):
-                        if idx_b <= idx_a:
-                            continue
-                        line_segments.append(Line(pos_a, pos_b, color=color, stroke_width=2, stroke_opacity=0.65))
-            else:
-                for pos_a in positions_a:
-                    for pos_b in positions_b:
-                        line_segments.append(Line(pos_a, pos_b, color=color, stroke_width=2, stroke_opacity=0.65))
-
-            max_lines = min(len(line_segments), 6)
-            lines_to_show = VGroup(*[line_segments[i] for i in range(max_lines)])
-            scene.play(*[Create(line) for line in lines_to_show], run_time=1.2)
-            scene.play(panel_circle.animate.set_stroke(color=original_color, width=2), run_time=0.3)
-            lines_to_show.set_stroke(opacity=0.45)
-            return lines_to_show
-
         left_circle = cast(Circle, panel_info["left"]["circle"])
         center_circle = cast(Circle, panel_info["center"]["circle"])
         right_circle = cast(Circle, panel_info["right"]["circle"])
@@ -475,29 +464,219 @@ class ThreePanelStep:
         center_real_positions = [arrow.get_end() for arrow in center_real_arrows]
         center_synth_positions = [arrow.get_end() for arrow in center_synth_arrows]
 
-        left_distance_lines = show_pairwise_distances(
-            left_real_positions,
-            left_real_positions,
+        left_vectors = cast(List[np.ndarray], panel_info["left"].get("normalized_vectors", []))
+        center_vectors_real = cast(List[np.ndarray], panel_info["center"].get("vectors_real", []))
+        center_vectors_synth = cast(List[np.ndarray], panel_info["center"].get("vectors_synth", []))
+        right_vectors = cast(List[np.ndarray], panel_info["right"].get("normalized_vectors", []))
+
+        panel_baselines: Dict[str, Dict[str, Any]] = {}
+
+        def visualize_pair_data(
+            panel_key: str,
+            circle: Circle,
+            color,
+            positions_a: List[np.ndarray],
+            positions_b: List[np.ndarray],
+            vectors_a: List[np.ndarray],
+            vectors_b: List[np.ndarray],
+            unique_pairs_only: bool,
+        ) -> Tuple[VGroup, List[Dict[str, Any]]]:
+            pair_records: List[Dict[str, Any]] = []
+            if unique_pairs_only:
+                for idx_a in range(len(positions_a)):
+                    for idx_b in range(idx_a + 1, len(positions_b)):
+                        start = positions_a[idx_a]
+                        end = positions_b[idx_b]
+                        distance = float(np.linalg.norm(start - end))
+                        kernel_val = float(
+                            self.mmd_calculator.kernel.compute(vectors_a[idx_a], vectors_b[idx_b])
+                        )
+                        pair_records.append(
+                            {
+                                "start": start,
+                                "end": end,
+                                "distance": distance,
+                                "kernel": kernel_val,
+                            }
+                        )
+            else:
+                for idx_a in range(len(positions_a)):
+                    for idx_b in range(len(positions_b)):
+                        start = positions_a[idx_a]
+                        end = positions_b[idx_b]
+                        distance = float(np.linalg.norm(start - end))
+                        kernel_val = float(
+                            self.mmd_calculator.kernel.compute(vectors_a[idx_a], vectors_b[idx_b])
+                        )
+                        pair_records.append(
+                            {
+                                "start": start,
+                                "end": end,
+                                "distance": distance,
+                                "kernel": kernel_val,
+                            }
+                        )
+
+            pair_records = pair_records[:6]
+
+            original_color = circle.get_color()
+            scene.play(circle.animate.set_stroke(color=color, width=4), run_time=0.4)
+
+            lines = VGroup()
+            for record in pair_records:
+                line = Line(record["start"], record["end"], color=color, stroke_width=2, stroke_opacity=0.65)
+                record["line"] = line
+                lines.add(line)
+
+            if lines:
+                scene.play(
+                    LaggedStart(*[Create(line) for line in lines], lag_ratio=0.1, run_time=1.2)
+                )
+            scene.play(circle.animate.set_stroke(color=original_color, width=2), run_time=0.3)
+            for record in pair_records:
+                cast(Line, record["line"]).set_stroke(opacity=0.45)
+            scene.wait(0.45)
+
+            panel_radius = float(panel_info[panel_key].get("radius", circle.radius))
+            baseline_offset = max(0.55, 0.6 * panel_radius)
+            baseline_y = circle.get_bottom()[1] - baseline_offset
+            baseline = Line(
+                np.array([circle.get_center()[0] - 0.9, baseline_y, 0.0]),
+                np.array([circle.get_center()[0] + 0.9, baseline_y, 0.0]),
+                color=color,
+                stroke_width=2,
+                stroke_opacity=0.6,
+            )
+            scene.play(Create(baseline), run_time=0.6)
+
+            bar_width = 0.18
+            bar_spacing = 0.06
+            bar_max_height = 1.0
+            max_distance = max((record["distance"] for record in pair_records), default=1.0)
+            max_kernel = max((record["kernel"] for record in pair_records), default=1.0)
+
+            bars = VGroup()
+            distance_targets: List[Rectangle] = []
+            kernel_targets: List[Rectangle] = []
+            heat_dots = VGroup()
+
+            for idx, record in enumerate(pair_records):
+                bar = Rectangle(
+                    width=bar_width,
+                    height=0.02,
+                    fill_color=color,
+                    fill_opacity=0.7,
+                    stroke_width=0,
+                )
+                offset = (idx - (len(pair_records) - 1) / 2) * (bar_width + bar_spacing)
+                base_x = circle.get_center()[0] + offset
+                bar.move_to(np.array([base_x, baseline_y + 0.01, 0.0]))
+                bars.add(bar)
+
+                distance_height = max(0.05, (record["distance"] / max_distance) * bar_max_height)
+                distance_target = bar.copy()
+                distance_target.stretch_to_fit_height(distance_height)
+                distance_target.move_to(np.array([base_x, baseline_y + distance_height / 2, 0.0]))
+                distance_targets.append(distance_target)
+
+                kernel_height = max(0.05, record["kernel"] * bar_max_height)
+                kernel_target = bar.copy()
+                kernel_target.stretch_to_fit_height(kernel_height)
+                kernel_target.move_to(np.array([base_x, baseline_y + kernel_height / 2, 0.0]))
+                kernel_targets.append(kernel_target)
+
+                midpoint = 0.5 * (record["start"] + record["end"])
+                strength = record["kernel"] / max_kernel if max_kernel > 1e-6 else 0.0
+                heat_color = interpolate_color(BLACK, color, strength)
+                heat_dot = Dot(midpoint, radius=0.085, color=heat_color)
+                heat_dot.set_fill(heat_color, opacity=0.82)
+                heat_dot.set_stroke(width=0)
+                heat_dot.set_z_index(-1)
+                heat_dots.add(heat_dot)
+
+            if bars:
+                scene.play(
+                    LaggedStart(
+                        *[Transform(bar, target) for bar, target in zip(bars, distance_targets)],
+                        lag_ratio=0.1,
+                        run_time=1.2,
+                    )
+                )
+
+            distance_label = Text("Pairwise distances", font_size=14, color=color)
+            distance_label.next_to(baseline, DOWN, buff=0.2)
+            kernel_label = Text("Kernel weights", font_size=14, color=color)
+            kernel_label.next_to(baseline, DOWN, buff=0.2)
+            scene.play(FadeIn(distance_label), run_time=0.6)
+            existing_elements.add(distance_label)
+            scene.wait(0.5)
+
+            line_opacity_anims = [
+                cast(Line, record["line"]).animate.set_stroke(opacity=0.25 + 0.6 * record["kernel"])
+                for record in pair_records
+            ]
+            bar_kernel_transforms = [
+                Transform(bar, target) for bar, target in zip(bars, kernel_targets)
+            ]
+
+            animations: List[Any] = []
+            if bar_kernel_transforms:
+                animations.append(
+                    LaggedStart(*bar_kernel_transforms, lag_ratio=0.1, run_time=1.5)
+                )
+            if heat_dots:
+                animations.append(LaggedStart(*[FadeIn(dot, scale=0.25) for dot in heat_dots], lag_ratio=0.08, run_time=1.0))
+            animations.extend(line_opacity_anims)
+            animations.append(FadeOut(distance_label))
+            animations.append(FadeIn(kernel_label))
+            scene.play(*animations)
+            existing_elements.remove(distance_label)
+            scene.wait(0.9)
+
+            panel_baselines[panel_key] = {
+                "baseline": baseline,
+                "bars": bars,
+                "kernel_label": kernel_label,
+                "heatmap": heat_dots,
+            }
+            existing_elements.add(baseline, bars, heat_dots)
+            return lines, pair_records
+
+        left_distance_lines, left_pair_records = visualize_pair_data(
+            "left",
             left_circle,
             BLUE,
+            left_real_positions,
+            left_real_positions,
+            left_vectors,
+            left_vectors,
             unique_pairs_only=True,
         )
-        right_distance_lines = show_pairwise_distances(
-            right_synth_positions,
-            right_synth_positions,
+
+        right_distance_lines, right_pair_records = visualize_pair_data(
+            "right",
             right_circle,
             YELLOW,
+            right_synth_positions,
+            right_synth_positions,
+            right_vectors,
+            right_vectors,
             unique_pairs_only=True,
         )
-        center_distance_lines = show_pairwise_distances(
-            center_real_positions,
-            center_synth_positions,
+
+        center_distance_lines, center_pair_records = visualize_pair_data(
+            "center",
             center_circle,
             GREEN,
+            center_real_positions,
+            center_synth_positions,
+            center_vectors_real,
+            center_vectors_synth,
             unique_pairs_only=False,
         )
 
         scene.wait(0.8)
+        scene.wait(0.4)
 
         # Kernel expectation values --------------------------------------------------
         mmd_squared, real_real_mean, synth_synth_mean, real_synth_mean = self.mmd_calculator.compute_mmd_squared(
@@ -505,14 +684,18 @@ class ThreePanelStep:
             synthetic_data,
         )
 
+        left_baseline_line = cast(Line, panel_baselines["left"]["baseline"])
+        center_baseline_line = cast(Line, panel_baselines["center"]["baseline"])
+        right_baseline_line = cast(Line, panel_baselines["right"]["baseline"])
+
         left_expectation = Text(f"E[k(x,x')] = {real_real_mean:.3f}", font_size=16, color=BLUE)
-        left_expectation.next_to(left_circle, DOWN, buff=0.3)
+        left_expectation.next_to(left_baseline_line, DOWN, buff=0.4)
 
         center_expectation = Text(f"E[k(x,y)] = {real_synth_mean:.3f}", font_size=16, color=GREEN)
-        center_expectation.next_to(center_circle, DOWN, buff=0.3)
+        center_expectation.next_to(center_baseline_line, DOWN, buff=0.4)
 
         right_expectation = Text(f"E[k(y,y')] = {synth_synth_mean:.3f}", font_size=16, color=YELLOW)
-        right_expectation.next_to(right_circle, DOWN, buff=0.3)
+        right_expectation.next_to(right_baseline_line, DOWN, buff=0.4)
 
         scene.play(
             Write(left_expectation),
@@ -520,6 +703,7 @@ class ThreePanelStep:
             Write(right_expectation),
             run_time=1.2,
         )
+        scene.wait(0.6)
 
         kernel_values: Dict[str, Any] = {
             "mmd_squared": mmd_squared,
@@ -540,6 +724,11 @@ class ThreePanelStep:
             center_distance_lines,
         )
 
+        for key in ("left", "center", "right"):
+            kernel_label = panel_baselines[key].get("kernel_label")
+            if kernel_label is not None:
+                existing_elements.add(cast(VMobject, kernel_label))
+
         kernel_values["expectation_labels"] = {
             "left": left_expectation,
             "center": center_expectation,
@@ -549,6 +738,11 @@ class ThreePanelStep:
             "left": left_circle,
             "center": center_circle,
             "right": right_circle,
+        }
+        kernel_values["baselines"] = {
+            "left": left_baseline_line,
+            "center": center_baseline_line,
+            "right": right_baseline_line,
         }
 
         return step_counter, existing_elements, kernel_values
@@ -576,6 +770,7 @@ class FinalMMDStep:
         
         expectation_labels_map: Optional[Dict[str, Text]] = None
         center_panel_circle: Optional[Circle] = None
+        center_baseline_line: Optional[Line] = None
         expectation_stack: Optional[VGroup] = None
 
         # Calculate or reuse MMD components
@@ -588,6 +783,8 @@ class FinalMMDStep:
                 expectation_labels_map = cast(Dict[str, Text], kernel_values["expectation_labels"])
             if "circles" in kernel_values:
                 center_panel_circle = cast(Dict[str, Circle], kernel_values["circles"]).get("center")
+            if "baselines" in kernel_values:
+                center_baseline_line = cast(Dict[str, Line], kernel_values["baselines"]).get("center")
         else:
             mmd_squared, real_real, synth_synth, real_synth = self.mmd_calculator.compute_mmd_squared(
                 real_data,
@@ -603,22 +800,8 @@ class FinalMMDStep:
             center_label = expectation_labels_map.get("center")
             right_label = expectation_labels_map.get("right")
             if left_label and center_label and right_label:
-                list_group = VGroup(left_label, center_label, right_label)
-                target_group = list_group.copy()
-                target_group.arrange(DOWN, buff=0.25, aligned_edge=LEFT)
-                if center_panel_circle:
-                    target_group.move_to(center_panel_circle.get_bottom() + DOWN * 0.4)
-                    target_group.shift(DOWN * 0.2)
-                else:
-                    target_group.move_to(DOWN * 1.3)
-                scene.play(
-                    Transform(left_label, target_group[0]),
-                    Transform(center_label, target_group[1]),
-                    Transform(right_label, target_group[2]),
-                    run_time=1.0,
-                )
-                scene.wait(0.3)
                 expectation_stack = VGroup(left_label, center_label, right_label)
+                scene.wait(0.3)
         else:
             # If labels are missing (e.g., direct call), recreate them centered
             regenerated_labels = VGroup(
@@ -627,7 +810,13 @@ class FinalMMDStep:
                 Text(f"E[k(y,y')] = {synth_synth:.3f}", font_size=16, color=YELLOW),
             )
             regenerated_labels.arrange(DOWN, buff=0.25, aligned_edge=LEFT)
-            regenerated_labels.move_to(DOWN * 1.3)
+            if center_baseline_line:
+                regenerated_labels.next_to(center_baseline_line, DOWN, buff=0.35)
+                regenerated_labels.align_to(center_baseline_line, LEFT)
+            elif center_panel_circle:
+                regenerated_labels.next_to(center_panel_circle, DOWN, buff=0.35)
+            else:
+                regenerated_labels.move_to(DOWN * 1.3)
             scene.play(*[Write(label) for label in regenerated_labels], run_time=1.0)
             existing_elements.add(regenerated_labels)
             scene.wait(0.3)
@@ -635,14 +824,16 @@ class FinalMMDStep:
 
         # Display step-by-step calculation beneath the list
         calc_lines = VGroup(
-            Text("------------------------------", font_size=16, color=WHITE),
             Text(f"MMD² = {real_real:.3f} + {synth_synth:.3f} - 2×{real_synth:.3f}", font_size=16, color=WHITE),
             Text(f"MMD² = {mmd_squared:.4f}", font_size=18, color=RED, weight=BOLD),
         )
 
-        calc_lines.arrange(DOWN, buff=0.2)
-        if expectation_stack:
-            calc_lines.next_to(expectation_stack, DOWN, buff=0.35)
+        calc_lines.arrange(DOWN, buff=0.2, aligned_edge=LEFT)
+        if center_baseline_line:
+            calc_lines.next_to(center_baseline_line, DOWN, buff=0.85)
+            calc_lines.align_to(center_baseline_line, LEFT)
+        elif center_panel_circle:
+            calc_lines.next_to(center_panel_circle, DOWN, buff=1.1)
         else:
             calc_lines.move_to(computation_y + DOWN * 0.4)
 
