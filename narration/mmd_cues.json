@@ -1,0 +1,18 @@
+{
+  "video": "media/videos/warm_theme/1080p60/WarmMMDVisualization.mp4",
+  "fps": 60,
+  "segments": [
+    {"label": "intro", "start": 0.4, "end": 13.423, "description": "Title, subtitle, formula appear"},
+    {"label": "data", "start": 13.673, "end": 23.881, "description": "Dots for real/synthetic shown"},
+    {"label": "embedding_panels", "start": 24.131, "end": 37.056, "description": "Three circles, axes, arrows, headings"},
+    {"label": "step3_label", "start": 37.306, "end": 42.153, "description": "Step 3 label transform"},
+    {"label": "real_real", "start": 42.403, "end": 52.195, "description": "Real–real chords and distance→kernel bars"},
+    {"label": "synth_synth", "start": 52.445, "end": 60.768, "description": "Synthetic–synthetic chords and bars"},
+    {"label": "real_synth", "start": 61.018, "end": 69.953, "description": "Cross-set chords and bars"},
+    {"label": "expectations", "start": 70.203, "end": 82.491, "description": "E[k(..)] labels under baselines"},
+    {"label": "final_calc", "start": 82.741, "end": 101.59, "description": "MMD² algebra lines"},
+    {"label": "sigma_note", "start": 101.84, "end": 113.712, "description": "Sigma annotation"},
+    {"label": "takeaway", "start": 113.962, "end": 126.177, "description": "Closing statement"}
+  ],
+  "notes": "Durations derived from narration SRT; keep a ~0.2s safety buffer when tweaking timings or re-rendering."
+}

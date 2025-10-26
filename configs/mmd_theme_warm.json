@@ -1,0 +1,45 @@
+{
+  "text_styles": {
+    "intro_title": {
+      "font_size": 40,
+      "color": "#FFB347"
+    },
+    "step_label": {
+      "color": "#2EB4A4"
+    }
+  },
+  "bars": {
+    "fill_opacity": 0.9,
+    "width": 0.2
+  },
+  "spacing": {
+    "expectation_buff": 0.55
+  },
+  "timings": {
+    "intro_hold": 3.5795,
+    "data_hold": 2.9978,
+    "embedding_hold": 2.5951,
+    "step3_intro_hold": 1.2528,
+    "panel_micro_pause": 0.2013,
+    "panel_distance_pause": 0.2237,
+    "real_panel_hold": 1.6108,
+    "synth_panel_hold": 1.3423,
+    "cross_panel_hold": 1.4765,
+    "expectations_hold": 3.8032,
+    "final_calc_hold": 6.4878,
+    "sigma_hold": 4.0269,
+    "takeaway_hold": 4.9218,
+    "between_steps": 0.1790,
+    "panel_transition_gap": 0.1566
+  },
+  "pacing": {
+    "intro": 2.1243,
+    "step_transition": 2.1243,
+    "data": 2.1243,
+    "embedding": 2.1243,
+    "panel_sequence": 2.1243,
+    "panel_metrics": 2.1243,
+    "calc": 2.1243,
+    "finale": 2.1243
+  }
+}

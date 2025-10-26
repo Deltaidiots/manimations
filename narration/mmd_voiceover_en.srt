@@ -1,0 +1,52 @@
+1
+00:00:00,400 --> 00:00:13,423
+Maximum Mean Discrepancy—MMD—measures how far two distributions are,
+using similarities between pairs of points instead of raw distances.
+
+2
+00:00:13,673 --> 00:00:23,881
+We start with two datasets: real in blue and synthetic in yellow.
+We normalize the points so orientation carries the signal.
+
+3
+00:00:24,131 --> 00:00:37,056
+Think of each point as a CLIP embedding projected into this 2D space.
+The left panel shows only real, the right only synthetic, and the center overlays both.
+
+4
+00:00:37,306 --> 00:00:42,153
+Next, pairwise distances and kernel expectations.
+
+5
+00:00:42,403 --> 00:00:52,195
+Left: within the real set, longer chords mean farther points;
+RBF kernel weights dim rapidly with distance.
+
+6
+00:00:52,445 --> 00:01:00,768
+Right: within synthetic, the same story—nearby pairs stay bright; distant pairs fade.
+
+7
+00:01:01,018 --> 00:01:09,953
+Center: across real and synthetic, similarity highlights cross-set alignment and
+down-weights mismatches.
+
+8
+00:01:10,203 --> 00:01:22,491
+Averaging these weights gives three expectations:
+E[k(x,x′)], E[k(x,y)], and E[k(y,y′)].
+
+9
+00:01:22,741 --> 00:01:41,590
+MMD squared is E[k(x,x′)] + E[k(y,y′)] minus twice E[k(x,y)].
+With an RBF kernel, values range from near 0 up toward 2.
+
+10
+00:01:41,840 --> 00:01:53,712
+We set σ using the median-distance heuristic for these embeddings.
+Smaller σ emphasizes local differences; larger σ smooths them away.
+
+11
+00:01:53,962 --> 00:02:06,177
+Low MMD² means the synthetic distribution matches the real one under this CLIP embedding.
+High MMD² signals a detectable distribution shift.

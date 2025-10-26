@@ -1,0 +1,11 @@
+text_styles:
+  intro_title:
+    font_size: 40
+    color: "#FFB347"
+  step_label:
+    color: "#2EB4A4"
+bars:
+  fill_opacity: 0.9
+  width: 0.2
+spacing:
+  expectation_buff: 0.55
